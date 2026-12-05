@@ -81,6 +81,7 @@ import { useSwarms } from "./swarm";
 import { TaskStatusMark } from "./TaskStatusMark";
 import { commitSessionTitle, taskActions, useAgentsHeaderMenu } from "./taskActions";
 import { installReadAloud } from "./readAloud";
+import { useTaskSwitcher } from "./taskSwitcher/switcherStore";
 import { replyActions } from "./replyActions";
 import { copyImageAction } from "./imageActions";
 import { activateTaskWindows, moveTaskToWindow, prepareTaskWindowInput, taskTabClosed } from "./taskWindows";
@@ -144,7 +145,10 @@ export function activate(): () => void {
             category: "Agents",
             hidden: true,
             run: async ({ arg }) => {
-              const { tasks = 2, turns = 150 } = (arg ?? {}) as { tasks?: number; turns?: number };
+              const { tasks = 2, turns = 150 } = (arg ?? {}) as {
+                tasks?: number;
+                turns?: number;
+              };
               const { openSampleConversations } = await import("./sampleConversation");
               openSampleConversations(tasks, turns);
             },
@@ -184,6 +188,13 @@ export function activate(): () => void {
       ),
     }),
     registerOverlay({
+      id: "agents.taskSwitcher",
+      component: lazyWhen(
+        () => useTaskSwitcher((s) => s.open),
+        () => import("./taskSwitcher/TaskSwitcher").then((m) => m.TaskSwitcherOverlay),
+      ),
+    }),
+    registerOverlay({
       id: "agents.automationDialog",
       component: lazyWhen(
         () => useAutomations((s) => s.dialog.open),
@@ -214,7 +225,10 @@ export function activate(): () => void {
         return task ? agentIcon(task.provider) : "toolwindow-agents";
       },
       // Busy / done marker in the tab's trailing slot (#2233).
-      trailing: (input) => createElement(TaskStatusMark, { task: (input.data as { task: string }).task }),
+      trailing: (input) =>
+        createElement(TaskStatusMark, {
+          task: (input.data as { task: string }).task,
+        }),
       // Tabs of tasks deleted meanwhile are closed when the tasks load (`connect`).
       restorable: true,
       canNavigate: (input, open) => {
@@ -234,7 +248,9 @@ export function activate(): () => void {
       },
       ...(auxiliaryWindow()
         ? {}
-        : { openInWindow: (input) => moveTaskToWindow((input.data as { task: string }).task) }),
+        : {
+            openInWindow: (input) => moveTaskToWindow((input.data as { task: string }).task),
+          }),
       // Rebuilding a long conversation on every switch back is slow.
       keepAlive: true,
     }),
@@ -305,7 +321,13 @@ export function activate(): () => void {
       priority: 10,
       component: NewTaskTitleItem,
     }),
-    registerStatusItem({ id: "agents.status", align: "right", priority: 3, title: "Agents", component: AgentsStatus }),
+    registerStatusItem({
+      id: "agents.status",
+      align: "right",
+      priority: 3,
+      title: "Agents",
+      component: AgentsStatus,
+    }),
     registerMenuGroup({
       id: "agents.send",
       menus: ["editor", "editorTab", "projectView"],
