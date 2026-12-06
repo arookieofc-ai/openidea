@@ -61,6 +61,7 @@ pub(crate) fn lenient_diagnostics(server: &str, items: Value) -> Vec<lsp::Diagno
         .into_iter()
         .filter_map(|mut item| {
             crate::virtual_doc::normalize_uris(&mut item);
+            crate::convert::clamp_positions(&mut item);
             match serde_json::from_value(item) {
                 Ok(diagnostic) => Some(diagnostic),
                 Err(_) => {
@@ -649,6 +650,7 @@ impl ClientHandler {
             params.get("edit").cloned().ok_or_else(|| (codes::INVALID_PARAMS, "missing edit".to_owned())).and_then(
                 |mut e| {
                     crate::virtual_doc::normalize_uris(&mut e);
+                    crate::convert::clamp_positions(&mut e);
                     serde_json::from_value(e).map_err(|e| (codes::INVALID_PARAMS, e.to_string()))
                 },
             )?;
@@ -780,6 +782,9 @@ impl Handler for ClientHandler {
             "dart/textDocument/publishClosingLabels" => self.publish_closing_labels(&mgr, params),
             crate::spring_beans::CHANGED if self.server.is_live(self.generation) => {
                 mgr.sink().emit(IdeEvent::LspRefresh { server: self.server.id, kind: LspRefreshKind::SpringBeanMarkers })
+            }
+            crate::spring_aop::CHANGED if self.server.is_live(self.generation) => {
+                mgr.sink().emit(IdeEvent::LspRefresh { server: self.server.id, kind: LspRefreshKind::SpringAopMarkers })
             }
             "window/showMessage" => self.show_message(&mgr, &params),
             "window/logMessage" => {
