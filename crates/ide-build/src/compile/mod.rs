@@ -196,7 +196,11 @@ fn detect_dir(dir: &Path, model: &BuildModel, root: &Path) -> Option<BuildSystem
         || has(dir, &["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"])
     {
         Some(BuildSystem::Gradle)
-    } else if model.sbt.iter().any(|b| b.dir == rel) || has(dir, &["build.sbt"]) {
+    } else if model.sbt.iter().any(|b| {
+        let build_dir = normalize(&root.join(&b.dir));
+        build_dir == normalize(dir) || b.projects.iter().any(|p| normalize(&build_dir.join(&p.dir)) == normalize(dir))
+    }) || has(dir, &["build.sbt"])
+    {
         Some(BuildSystem::Sbt)
     } else if dotnet_target(dir).is_some() {
         Some(BuildSystem::Dotnet)
@@ -249,8 +253,14 @@ pub fn plan(
                 std::iter::once(normalize(&root.join(&g.dir)))
                     .chain(g.projects.iter().map(|p| normalize(&root.join(&p.dir))))
             });
+            let sbt_dirs = model.sbt.iter().flat_map(|b| {
+                let build_dir = normalize(&root.join(&b.dir));
+                std::iter::once(build_dir.clone())
+                    .chain(b.projects.iter().map(move |p| normalize(&build_dir.join(&p.dir))))
+            });
             let scope = maven_dirs
                 .chain(gradle_dirs)
+                .chain(sbt_dirs)
                 .filter(|dir| f.starts_with(dir))
                 .max_by_key(|dir| dir.components().count())
                 .unwrap_or_else(|| root.to_path_buf());
@@ -265,10 +275,12 @@ pub fn plan(
     let direct_system = detect_dir(&dir, model, root);
     let has_gradle = !model.gradle.is_empty();
     let has_maven = model.maven.as_ref().is_some_and(|m| !m.projects.is_empty());
-    // A folder of sibling projects has no build file itself; build every linked Gradle and Maven project in it.
+    let has_sbt = !model.sbt.is_empty();
+    // A folder of sibling projects has no build file itself; build every linked project in it.
     let system = direct_system
         .or(has_gradle.then_some(BuildSystem::Gradle))
         .or(has_maven.then_some(BuildSystem::Maven))
+        .or(has_sbt.then_some(BuildSystem::Sbt))
         .ok_or_else(|| {
             IdeError::not_found(
                 "no supported build system (Maven, Gradle, sbt, .NET, Cargo, Go, TypeScript, CMake) found",
@@ -409,21 +421,43 @@ fn gradle_step(root: &Path, g: &crate::GradleModel, kind: BuildKind, module: Opt
 
 /// sbt: compile main and test sources of the build (or of the module's project) in one invocation.
 fn sbt_steps(root: &Path, model: &BuildModel, kind: BuildKind, dir: &Path) -> Vec<BuildStep> {
-    let rel = rel_str(root, dir);
-    let build = model.sbt.iter().find(|b| b.dir == rel).or_else(|| model.sbt.iter().find(|b| b.dir.is_empty()));
-    let command = build.map_or("sbt", |b| b.command.as_str());
-    let prefix = build
-        .and_then(|b| b.projects.iter().find(|p| !p.root && p.dir == rel))
-        .map(|p| format!("{}/", p.id))
-        .unwrap_or_default();
-    let tasks: Vec<String> = match kind {
-        BuildKind::Build => vec!["compile".into(), "Test/compile".into()],
-        BuildKind::Rebuild => vec!["clean".into(), "compile".into(), "Test/compile".into()],
-        BuildKind::Artifacts => vec!["package".into()],
+    let make_step = |build: Option<&crate::sbt::SbtBuild>, project: Option<&crate::sbt::SbtProject>, cwd: &Path| {
+        let prefix = project.filter(|p| !p.root).map(|p| format!("{}/", p.id)).unwrap_or_default();
+        let tasks: Vec<String> = match kind {
+            BuildKind::Build => vec!["compile".into(), "Test/compile".into()],
+            BuildKind::Rebuild => vec!["clean".into(), "compile".into(), "Test/compile".into()],
+            BuildKind::Artifacts => vec!["package".into()],
+        };
+        let mut step = BuildStep::new(
+            build.map_or("sbt", |b| b.command.as_str()),
+            &["-batch", "-Dsbt.color=false"],
+            cwd,
+            Format::Gradle,
+        );
+        step.args.extend(tasks.into_iter().map(|task| format!("{prefix}{task}")));
+        step
     };
-    let mut s = BuildStep::new(command, &["-batch", "-Dsbt.color=false"], dir, Format::Gradle);
-    s.args.extend(tasks.into_iter().map(|t| format!("{prefix}{t}")));
-    vec![s]
+    let normalized_dir = normalize(dir);
+    for build in &model.sbt {
+        let build_dir = normalize(&root.join(&build.dir));
+        if build_dir == normalized_dir {
+            return vec![make_step(Some(build), build.projects.iter().find(|p| p.root), &build_dir)];
+        }
+        if let Some(project) = build.projects.iter().find(|p| normalize(&build_dir.join(&p.dir)) == normalized_dir) {
+            return vec![make_step(Some(build), Some(project), &build_dir)];
+        }
+    }
+    if normalized_dir == normalize(root) && !model.sbt.is_empty() {
+        return model
+            .sbt
+            .iter()
+            .map(|build| {
+                let cwd = normalize(&root.join(&build.dir));
+                make_step(Some(build), build.projects.iter().find(|p| p.root), &cwd)
+            })
+            .collect();
+    }
+    vec![make_step(None, None, dir)]
 }
 
 fn cargo_steps(dir: &Path, kind: BuildKind) -> Vec<BuildStep> {
@@ -1723,6 +1757,29 @@ mod tests {
         let p = plan(&sbt, &model, BuildKind::Build, None, None, None, &CancellationToken::new()).unwrap();
         assert_eq!(p.system, BuildSystem::Sbt);
         assert_eq!(p.steps[0].program, "sbt");
+        assert_eq!(p.steps[0].args, ["-batch", "-Dsbt.color=false", "compile", "Test/compile"]);
+        write(&sbt, "core/src/main/scala/Main.scala", "object Main");
+        let p = plan(
+            &sbt,
+            &model,
+            BuildKind::Build,
+            Some(&sbt.join("core/src/main/scala/Main.scala")),
+            None,
+            None,
+            &CancellationToken::new(),
+        )
+        .unwrap();
+        assert_eq!(p.title, "sbt: build module 'core'");
+        assert_eq!(p.steps[0].cwd, sbt);
+        assert_eq!(p.steps[0].args, ["-batch", "-Dsbt.color=false", "core/compile", "core/Test/compile"]);
+
+        let nested = tmp.path().join("nested");
+        write(&nested, "services/api/build.sbt", "lazy val api = project");
+        let model = crate::load(&nested, &tmp.path().join("nested-cache"), None);
+        let p = plan(&nested, &model, BuildKind::Build, None, None, None, &CancellationToken::new()).unwrap();
+        assert_eq!(p.system, BuildSystem::Sbt);
+        assert_eq!(p.steps.len(), 1);
+        assert_eq!(p.steps[0].cwd, nested.join("services/api"));
         assert_eq!(p.steps[0].args, ["-batch", "-Dsbt.color=false", "compile", "Test/compile"]);
 
         let go = tmp.path().join("go");
