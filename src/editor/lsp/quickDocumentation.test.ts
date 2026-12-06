@@ -65,6 +65,17 @@ it("drops an answer that arrives after the file was edited", async () => {
   expect(report).not.toHaveBeenCalled();
 });
 
+it("drops an answer after an edit that preserves the file length", async () => {
+  const answer = slowHover();
+  const view = editor();
+  const from = view.state.doc.toString().indexOf("foo");
+  const pending = quickDocumentation(view);
+  view.dispatch({ changes: { from, to: from + 3, insert: "bar" } });
+  answer();
+  await pending;
+  expect(useLspPopup.getState().popup).toBeNull();
+});
+
 it("still fills the Documentation tool window after the tab was left", async () => {
   const answer = slowHover();
   vi.spyOn(docs, "docWindowVisible").mockReturnValue(true);
