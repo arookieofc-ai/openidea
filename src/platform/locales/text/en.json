@@ -1223,6 +1223,9 @@
   "indexed name is not on a UTF-16 character boundary": "indexed name is not on a UTF-16 character boundary",
   "Plugin indexes are still updating; try again shortly": "Plugin indexes are still updating; try again shortly",
   "CMake Configure": "CMake Configure",
+  "All CTest": "All CTest",
+  "Recent Configurations": "Recent Configurations",
+  "Use Reload CMake Project, then choose the executable target. CMake builds files as part of their targets.": "Use Reload CMake Project, then choose the executable target. CMake builds files as part of their targets.",
   "CMake Build": "CMake Build",
   "CTest": "CTest",
   "Build {0}": "Build {0}",
@@ -4451,7 +4454,7 @@
   "Recompile '{name}'": "Recompile '{name}'",
   "HotSwap": "HotSwap",
   "Reload classes after compilation": "Reload classes after compilation",
-  "Reload changed classes into running Java debug sessions after Build Project, Build Module, or Recompile succeeds.": "Reload changed classes into running Java debug sessions after Build Project, Build Module, or Recompile succeeds.",
+  "Reload changed classes into running Java debug sessions after Build Project, Build Module, or Recompile succeeds, and after saving a Java file while debugging with java-analyzer.": "Reload changed classes into running Java debug sessions after Build Project, Build Module, or Recompile succeeds, and after saving a Java file while debugging with java-analyzer.",
   "Reload '{fileName}' into the running debug session?": "Reload '{fileName}' into the running debug session?",
   "Tomcat classes updated": "Tomcat classes updated",
   "Hover card": "Hover card",
@@ -5926,5 +5929,7 @@
   "Subversion commands run by the IDE appear here.": "Subversion commands run by the IDE appear here.",
   "Version control commands run by the IDE appear here.": "Version control commands run by the IDE appear here.",
   "A newer format cannot be changed back, and older Subversion clients cannot read the working copy.": "A newer format cannot be changed back, and older Subversion clients cannot read the working copy.",
-  "Other files ({count})": "Other files ({count})"
+  "Other files ({count})": "Other files ({count})",
+  "Plugin actions are updating for the edited text": "Plugin actions are updating for the edited text",
+  "'{title}' failed: {reason}": "'{title}' failed: {reason}"
 }

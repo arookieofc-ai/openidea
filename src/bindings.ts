@@ -655,8 +655,12 @@ export const commands = {
 	 *  an evaluation result's or an earlier read's address).
 	 */
 	debugReadMemory: (session: DebugSessionId, memoryReference: string, offset: number, count: number) => typedError<MemoryBlock, IdeError>(__TAURI_INVOKE("debug_read_memory", { session, memoryReference, offset, count })),
-	/**  HotSwap (Reload Changed Classes) in a java-debug session. */
-	debugRedefineClasses: (session: DebugSessionId) => typedError<HotSwapResult, IdeError>(__TAURI_INVOKE("debug_redefine_classes", { session })),
+	/**
+	 *  HotSwap (Reload Changed Classes) in a java-debug or java-analyzer session. java-analyzer
+	 *  reloads `class_files` when the build reported them, else the changed files under
+	 *  `output_dirs`; java-debug takes neither.
+	 */
+	debugRedefineClasses: (session: DebugSessionId, outputDirs: string[] | null, classFiles: string[] | null) => typedError<HotSwapResult, IdeError>(__TAURI_INVOKE("debug_redefine_classes", { session, outputDirs, classFiles })),
 	/**  Replaces all of this window's line breakpoints with `files`. */
 	debugReplaceBreakpoints: (files: { [key in string]: Breakpoint[] }) => typedError<null, IdeError>(__TAURI_INVOKE("debug_replace_breakpoints", { files })),
 	debugResolveVariable: (session: DebugSessionId, variable: Variable_Deserialize) => typedError<Variable_Serialize, IdeError>(__TAURI_INVOKE("debug_resolve_variable", { session, variable })),
@@ -1651,6 +1655,7 @@ export const commands = {
 	pluginFormatters: () => typedError<FormatterChoice[], IdeError>(__TAURI_INVOKE("plugin_formatters")),
 	/**  Confirms a plugin waiting for consent (project plugins, new capabilities). */
 	pluginGrant: (id: string, consent: Consent) => typedError<PluginInfo, IdeError>(__TAURI_INVOKE("plugin_grant", { id, consent })),
+	pluginGutterActions: (doc: DocId) => typedError<PluginGutterActions, IdeError>(__TAURI_INVOKE("plugin_gutter_actions", { doc })),
 	/**
 	 *  Installs the plugin package in `path` (a folder with `plugin.toml`) with
 	 *  the capabilities the user accepted on the install page.
@@ -6189,7 +6194,7 @@ export type BuildSettings = {
 	xcodeIndexBuild?: boolean,
 };
 
-export type BuildSystem = "maven" | "gradle" | "cargo" | "go" | "typescript" | "cmake" | "dotnet" | 
+export type BuildSystem = "maven" | "gradle" | "cargo" | "go" | "typescript" | "cmake" | "dotnet" | "sbt" | 
 /**  A Java project without a build tool, compiled from its Project Structure. */
 "javac";
 
@@ -8272,7 +8277,7 @@ export type DebugCapabilities = {
 	conditionalBreakpoints: boolean,
 	hitConditionalBreakpoints: boolean,
 	logPoints: boolean,
-	/**  HotSwap ("Reload Changed Classes"): java-debug's `redefineClasses` request. */
+	/**  HotSwap ("Reload Changed Classes"): java-debug's or java-analyzer's `redefineClasses` request. */
 	hotCodeReplace: boolean,
 	/**
 	 *  The session debugs a JVM, so it has a Memory view; [`DebugManager::jvm_memory_classes`]
@@ -12026,6 +12031,17 @@ export type JavaLaunchInfo = {
 	projectRoot: IpcPath | null,
 	classPaths: string[],
 	modulePaths: string[],
+	/**
+	 *  Class directories the IDE's Java build wrote for this launch (empty when it built
+	 *  nothing and none were recorded). java-analyzer's `redefineClasses` reloads the changed
+	 *  `.class` files under them, since unlike java-debug it has no build deltas to follow.
+	 */
+	outputDirs: string[],
+	/**
+	 *  Class files javac wrote in this build (empty when jdtls or a build tool compiled):
+	 *  java-analyzer's `redefineClasses` reloads exactly these instead of scanning for changes.
+	 */
+	writtenClasses: string[],
 	/**  Path list separator of the host that runs the JVM. */
 	pathListSeparator: string,
 	/**  JDK home jdtls compiles the project against. */
@@ -14737,6 +14753,16 @@ export type PluginFileFilter = {
 	extensions: string[],
 };
 
+/**
+ *  The gutter actions of plugin language visuals alone: asking again for the plugins that were
+ *  too late leaves the document's injections, colors and hover actions as they are.
+ */
+export type PluginGutterActions = {
+	actions: ([string, GutterAction])[],
+	/**  As [`PluginLanguageVisuals::late_gutter_actions`]. */
+	late: string[],
+};
+
 /**  A plugin's own icon (`icon`, `icon-dark` of its manifest): sanitised SVG markup. */
 export type PluginIcon = {
 	light: string,
@@ -14821,6 +14847,11 @@ export type PluginLanguageVisuals = {
 	colors: ([string, ColorInfo])[],
 	gutterActions: ([string, GutterAction])[],
 	hoverActions: ([string, HoverAction])[],
+	/**
+	 *  Plugins whose gutter-actions call ran past the edit-path budget and was dropped: they
+	 *  gave no answer, so the editor asks again.
+	 */
+	lateGutterActions: string[],
 };
 
 export type PluginLocation = {
