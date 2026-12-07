@@ -5998,5 +5998,7 @@
   "Checkout failed": "Checkout failed",
   "Clone failed": "Clone failed",
   "Cloned {name}": "Cloned {name}",
-  "{done}/{total} steps": "{done}/{total} steps"
+  "{done}/{total} steps": "{done}/{total} steps",
+  "{length} imported": "{length} imported",
+  "{skipped} data sources without a URL": "{skipped} data sources without a URL"
 }

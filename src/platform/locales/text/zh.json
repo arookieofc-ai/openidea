@@ -12884,5 +12884,7 @@
   "Checkout failed": "签出失败",
   "Clone failed": "克隆失败",
   "Cloned {name}": "已克隆 {name}",
-  "{done}/{total} steps": "{done}/{total} 步"
+  "{done}/{total} steps": "{done}/{total} 步",
+  "{length} imported": "已导入 {length} 个",
+  "{skipped} data sources without a URL": "{skipped} 个数据源没有 URL"
 }
