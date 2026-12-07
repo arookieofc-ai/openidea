@@ -46,11 +46,30 @@ test("includes and excludes original and working lines in a unified diff selecti
 
   const marker = page.locator(".cm-include-hunk");
   await expect(marker).toBeChecked();
+  const file = page.getByRole("checkbox", { name: "Include file in commit" });
+  await expect(file).toBeChecked();
+  // The block checkbox sits on the block's first row, its first deleted line.
+  const first = page.locator(".cm-deletedLine").filter({ hasText: "old one" });
+  await expect
+    .poll(async () => {
+      const box = await marker.boundingBox();
+      const row = await first.boundingBox();
+      return box && row && Math.abs(box.y + box.height / 2 - row.y - row.height / 2);
+    })
+    .toBeLessThan(2);
+  await marker.uncheck();
+  await expect(file).not.toBeChecked();
+  await marker.check();
+  await expect(file).toBeChecked();
   const old = page.locator(".cm-deletedLine").filter({ hasText: "old two" });
   await old.click({ button: "right", position: { x: 14, y: 8 } });
   const menu = page.getByRole("menu", { name: "Context menu" });
   await menu.getByRole("menuitem", { name: "Exclude Selected Lines from Commit" }).click();
   await expect(marker).toHaveJSProperty("indeterminate", true);
+
+  await expect(file).toHaveJSProperty("indeterminate", true);
+  const toolbar = page.getByRole("toolbar", { name: "Diff", exact: true });
+  await expect(toolbar).toContainText("6 differences, 5 included");
 
   const start = (await old.boundingBox())!;
   const end = (await page.locator(".cm-line").filter({ hasText: "new one" }).boundingBox())!;
@@ -82,6 +101,22 @@ test("includes and excludes original and working lines in a unified diff selecti
   await menu.getByRole("menuitem", { name: "Include Selected Lines in Commit" }).click();
   await expect(marker).toBeChecked();
   await expect(marker).toHaveJSProperty("indeterminate", false);
+  await file.focus();
+  await page.keyboard.press("Space");
+  await expect(marker).not.toBeChecked();
+  await expect(toolbar).toContainText("1 difference, 0 included");
+  await toolbar.getByRole("button", { name: "Side-by-side Viewer", exact: true }).click();
+  await expect(file).not.toBeChecked();
+  await expect
+    .poll(async () => {
+      const header = (await file.boundingBox())!;
+      const gutter = (await marker.boundingBox())!;
+      return Math.abs(header.x + header.width / 2 - gutter.x - gutter.width / 2);
+    })
+    .toBeLessThan(2);
+  await marker.check();
+  await expect(file).toBeChecked();
+  await expect(toolbar).not.toContainText("0 included");
 });
 
 test("a narrow diff keeps navigation, settings and the difference count visible", async ({ workbench: page }) => {
@@ -411,6 +446,59 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
         await check(101);
       });
     }
+  });
+}
+
+for (const reducedMotion of ["reduce", "no-preference"] as const) {
+  test.describe(`far navigation with reducedMotion=${reducedMotion}`, () => {
+    test.use({ reducedMotion });
+    test("centres a far difference past wrapped lines and alignment spacers", async ({ workbench: page }) => {
+      // Lines CodeMirror has not drawn have estimated heights: wrapped lines and the spacers that
+      // align inserted lines are taller, which once left the caret near the bottom edge.
+      await page.evaluate(async () => {
+        const inputPath = "/src/features/vcs/diffInput.ts";
+        const { openDiff } = await import(inputPath);
+        localStorage.setItem(
+          "openidea.vcs.diffOptions",
+          JSON.stringify({ mode: "split", alignChanges: true, softWrap: true, collapse: false, syncScroll: true }),
+        );
+        const comment = ` # ${"a comment long enough to wrap in a side-by-side pane ".repeat(4)}`;
+        const left = Array.from({ length: 400 }, (_, i) => `  key${i}: value${i}${i % 3 ? "" : comment}`);
+        // Two lines inserted every 50 lines: each difference is several screens below the last.
+        const right = left.flatMap((line, i) =>
+          i % 50 === 24 ? [line, `  inserted${i}a: x`, `  inserted${i}b: x`] : [line],
+        );
+        await openDiff({
+          path: "/dev/acme-api/configmap.yaml",
+          line: 0,
+          left: { type: "text", text: left.join("\n"), label: "Before" },
+          right: { type: "text", text: right.join("\n"), label: "After" },
+        });
+      });
+      const toolbar = page.getByRole("toolbar", { name: "Diff", exact: true });
+      await expect(toolbar).toContainText("8 differences");
+      const content = toolbar.locator("..").locator(".cm-editor").nth(1).locator(".cm-content");
+      await content.focus();
+      for (let n = 1; n <= 8; n++) {
+        await page.keyboard.press("F7");
+        await expect(toolbar).toContainText(`${n} of 8 differences`);
+        await expect
+          .poll(() =>
+            content.evaluate((content) => {
+              const view = (content as HTMLElement & { cmTile: { view: EditorView } }).cmTile.view;
+              const head = view.state.selection.main.head;
+              const caret = view.coordsAtPos(head);
+              const rect = view.scrollDOM.getBoundingClientRect();
+              const middle = rect.top + view.scrollDOM.clientHeight / 2;
+              return {
+                line: view.state.doc.lineAt(head).text.trim(),
+                centred: !!caret && Math.abs((caret.top + caret.bottom) / 2 - middle) < 3,
+              };
+            }),
+          )
+          .toEqual({ line: `inserted${n * 50 - 26}a: x`, centred: true });
+      }
+    });
   });
 }
 

@@ -17,7 +17,7 @@ import {
   findMatchesInNode,
   openDetailsContaining,
   revealPreviewRange,
-  setPreviewHighlight,
+  usePreviewHighlights,
 } from "./highlight";
 
 export function PreviewFind({
@@ -35,6 +35,7 @@ export function PreviewFind({
 }) {
   const available = shown && (native || previewOnly);
   const [open, setOpen] = useState(false);
+  const setPreviewHighlight = usePreviewHighlights(available && open);
   const [search, setSearch] = useState("");
   const [options, setOptions] = useState<FindOptions>(DEFAULT_FIND_OPTIONS);
   const [count, setCount] = useState({ total: 0, current: 0 });
@@ -44,20 +45,23 @@ export function PreviewFind({
   const index = useRef(0);
   const received = useRef(0);
 
-  const highlight = useCallback((pane: HTMLElement, reveal: boolean) => {
-    const current = ranges.current[index.current];
-    if (current && reveal) {
-      openDetailsContaining(current, pane);
-      revealPreviewRange(current, pane);
-    }
-    setPreviewHighlight(
-      PREVIEW_FIND_HIGHLIGHT,
-      pane,
-      ranges.current.filter((range) => range !== current),
-    );
-    setPreviewHighlight(PREVIEW_FIND_CURRENT_HIGHLIGHT, pane, current ? [current] : []);
-    setCount({ total: ranges.current.length, current: current ? index.current + 1 : 0 });
-  }, []);
+  const highlight = useCallback(
+    (pane: HTMLElement, reveal: boolean) => {
+      const current = ranges.current[index.current];
+      if (current && reveal) {
+        openDetailsContaining(current, pane);
+        revealPreviewRange(current, pane);
+      }
+      setPreviewHighlight(
+        PREVIEW_FIND_HIGHLIGHT,
+        pane,
+        ranges.current.filter((range) => range !== current),
+      );
+      setPreviewHighlight(PREVIEW_FIND_CURRENT_HIGHLIGHT, pane, current ? [current] : []);
+      setCount({ total: ranges.current.length, current: current ? index.current + 1 : 0 });
+    },
+    [setPreviewHighlight],
+  );
 
   const step = useCallback(
     (pane: HTMLElement | null, delta: number) => {
@@ -158,8 +162,6 @@ export function PreviewFind({
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
-      setPreviewHighlight(PREVIEW_FIND_HIGHLIGHT, pane, []);
-      setPreviewHighlight(PREVIEW_FIND_CURRENT_HIGHLIGHT, pane, []);
     };
   }, [available, highlight, options, open, root, search]);
 

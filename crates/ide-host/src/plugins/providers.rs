@@ -128,6 +128,29 @@ impl Providers {
         out
     }
 
+    /// Each plugin's languages declared for `kind`, in declaration order.
+    fn languages_by_plugin(&self, kind: ProviderKind) -> Vec<(String, Vec<String>)> {
+        let mut out: Vec<(String, Vec<String>)> = Vec::new();
+        for (_, plugin, kinds, languages) in self.items.read().iter() {
+            if !kinds.contains(&kind) {
+                continue;
+            }
+            let at = match out.iter().position(|(id, _)| id == plugin) {
+                Some(at) => at,
+                None => {
+                    out.push((plugin.clone(), Vec::new()));
+                    out.len() - 1
+                }
+            };
+            for language in languages {
+                if !out[at].1.contains(language) {
+                    out[at].1.push(language.clone());
+                }
+            }
+        }
+        out
+    }
+
     /// One coherent declaration snapshot, preserving the first match per plugin.
     fn matching<T: FromIterator<(String, u64)>>(&self, kind: ProviderKind, language: &str) -> T {
         let items = self.items.read();
@@ -301,6 +324,11 @@ use std::collections::BTreeSet;
 use std::sync::Weak;
 use std::time::{Duration, Instant};
 
+fn usable_provider(p: &LoadedPlugin) -> bool {
+    let m = p.meta.lock();
+    matches!(m.status, PluginStatus::Active | PluginStatus::Inactive) && m.pending.is_empty()
+}
+
 /// What the plugins answered for completion in the editor.
 #[derive(Debug, Default)]
 pub(crate) struct EditorCompletion {
@@ -342,11 +370,27 @@ impl PluginHost {
             .plugins_for(kind, language)
             .into_iter()
             .filter_map(|id| self.get(&id).ok())
-            .filter(|p| {
-                let m = p.meta.lock();
-                matches!(m.status, PluginStatus::Active | PluginStatus::Inactive) && m.pending.is_empty()
-            })
+            .filter(|p| usable_provider(p))
             .collect()
+    }
+
+    /// The languages a usable plugin declares for `line-markers` along with `language` (`"*"` for
+    /// every language), without loading any plugin: a saved file of `language` can change the
+    /// markers of the files of these languages.
+    pub fn line_marker_languages_with(&self, language: &str) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for (id, languages) in self.providers.languages_by_plugin(ProviderKind::LineMarkers) {
+            let covers = languages.iter().any(|l| l == "*" || l == language);
+            if !covers || !self.get(&id).is_ok_and(|p| usable_provider(&p)) {
+                continue;
+            }
+            for l in languages {
+                if !out.contains(&l) {
+                    out.push(l);
+                }
+            }
+        }
+        out
     }
 
     /// Edit-path calls (soft / hard deadline) to every usable plugin that
@@ -387,12 +431,27 @@ impl PluginHost {
         keep: impl Fn(&str) -> bool,
         f: impl FnOnce(&mut Runtime, Duration) -> Result<R, CallError> + Clone + Send + 'static,
     ) -> Vec<(Arc<LoadedPlugin>, R)> {
-        let plugins = self
-            .provider_plugins(kind, &doc.language)
+        self.edit_calls_plugins(self.document_plugins(kind, doc, keep), f)
+    }
+    /// [`Self::document_calls`], plus the ids of the plugins whose call was dropped as late.
+    pub(super) fn document_calls_late<R: Send + 'static>(
+        &self,
+        kind: ProviderKind,
+        doc: &ProviderDocument,
+        f: impl FnOnce(&mut Runtime, Duration) -> Result<R, CallError> + Clone + Send + 'static,
+    ) -> (Vec<(Arc<LoadedPlugin>, R)>, Vec<String>) {
+        self.edit_calls_plugins_late(self.document_plugins(kind, doc, |_| true), f)
+    }
+    fn document_plugins(
+        &self,
+        kind: ProviderKind,
+        doc: &ProviderDocument,
+        keep: impl Fn(&str) -> bool,
+    ) -> Vec<Arc<LoadedPlugin>> {
+        self.provider_plugins(kind, &doc.language)
             .into_iter()
             .filter(|p| p.dev_root.as_ref().is_none_or(|r| doc.path.starts_with(r)) && keep(p.id()))
-            .collect();
-        self.edit_calls_plugins(plugins, f)
+            .collect()
     }
     fn edit_calls_plugins<R: Send + 'static>(
         &self,
