@@ -39,7 +39,7 @@ import {
   savedSvnRepoUrls,
   validateSvnRevision,
 } from "./svnBrowser";
-import logo from "@/assets/openidea-logo.png";
+import logo from "@/assets/openidea-logo.svg";
 import styles from "./clone.module.css";
 
 const PARENT_KEY = "openidea.vcs.cloneParent";
@@ -619,7 +619,12 @@ export function CloneDialog({
                   value={url}
                   disabled={busy}
                   placeholder="https://svn.example.com/repos/project/trunk"
-                  onChange={(e) => setUrl(e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setUrl(value);
+                    const matchingRepo = svnRepos.find((repoUrl) => repoUrl === normalizeSvnUrl(value));
+                    setSelectedRepo(matchingRepo ?? null);
+                  }}
                 />
                 <Button disabled={busy} onClick={() => browseSvnRepo()}>
                   <T>Browse…</T>
@@ -729,7 +734,7 @@ export function CloneDialog({
                         </tr>
                       ) : (
                         svnRepos.map((repoUrl) => {
-                          const isSelected = selectedRepo === repoUrl || normalizeSvnUrl(url) === repoUrl;
+                          const isSelected = selectedRepo === repoUrl;
                           return (
                             <tr
                               key={repoUrl}

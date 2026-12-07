@@ -332,9 +332,13 @@ describe("Subversion Repository Browser, Export, and Checkout options", () => {
     fireEvent.click(screen.getByText(`${ROOT_URL}/trunk`));
     expect((screen.getByLabelText("URL:") as HTMLInputElement).value).toBe(`${ROOT_URL}/trunk`);
 
-    // Remove the selected repository.
+    // Typing another saved URL should select exactly the row that Remove will act on.
+    const other = "https://svn.example.com/other/trunk";
+    fireEvent.change(screen.getByLabelText("URL:"), { target: { value: other } });
+    expect(screen.getAllByRole("row", { selected: true })).toHaveLength(1);
+    expect(screen.getByRole("row", { selected: true })).toHaveTextContent(other);
     fireEvent.click(screen.getByRole("button", { name: "Remove Repository Location" }));
-    expect(JSON.parse(localStorage.getItem("openidea.svn.repoUrls")!)).toEqual(["https://svn.example.com/other/trunk"]);
+    expect(JSON.parse(localStorage.getItem("openidea.svn.repoUrls")!)).toEqual([`${ROOT_URL}/trunk`]);
   });
 
   it("remembers the repository URL even when checkout fails", async () => {
