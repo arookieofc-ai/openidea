@@ -233,7 +233,7 @@ export function installCloneFinishedEvents(): () => void {
           label: tx("Open"),
           run: () => {
             if (useProject.getState().project || useProject.getState().lightEdit) {
-              void call(commands.windowOpenProject(dest, true, [], false));
+              void call(commands.windowOpenProject(dest, true, [], false, null, null));
             } else {
               void openCloned(dest);
             }
