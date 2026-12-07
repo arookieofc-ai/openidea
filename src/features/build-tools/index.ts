@@ -74,7 +74,13 @@ const SBT_WHEN = "projectOpen && build.sbt";
 /** Build files whose creation / change / removal re-reads the model. */
 const isBuildFile = (path: string) =>
   isGradleBuildInput(path) ||
-  /(?:^|[\\/])(?:pom\.xml|mvnw(?:\.cmd)?|gradlew(?:\.bat)?|build\.sbt|project[\\/]build\.properties)$/.test(path);
+  /(?:^|[\\/])(?:pom\.xml|mvnw(?:\.cmd)?|gradlew(?:\.bat)?|build\.sbt|project[\\/]build\.properties)$/.test(path) ||
+  isSbtDefinition(path);
+
+/** sbt's other build definition files; not the plugins tools write there for a run. */
+const isSbtDefinition = (path: string) =>
+  /(?:^|[\\/])project[\\/][^\\/]+\.(?:sbt|scala)$/.test(path) &&
+  !/[\\/](?:metals\.sbt|openidea-report\.scala)$/.test(path);
 
 function expandAll(tool: BuildTool) {
   const { model, configs } = useBuild.getState();
