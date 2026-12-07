@@ -39,7 +39,7 @@ export function installLinkClicks(target: Window = window): () => void {
     const click = e.type === "click";
     if (e.defaultPrevented || e.button !== (click ? 0 : 1)) return;
     const link = (e.target as Element | null)?.closest?.("a[href]");
-    if (!(link instanceof HTMLAnchorElement) || link.hasAttribute("download")) return;
+    if (!(link instanceof HTMLAnchorElement) || (click && link.hasAttribute("download"))) return;
     // A left click on a link for a new window opens it through the webview's new-window handler.
     if (click && !THIS_WINDOW_TARGETS.has(link.target.toLowerCase())) return;
     const url = new URL(link.href, location.href);

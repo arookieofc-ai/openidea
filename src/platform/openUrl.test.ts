@@ -40,6 +40,21 @@ describe("middle click on a link", () => {
     return event;
   };
 
+  it("keeps middle clicks on download links out of the webview", async () => {
+    const off = installLinkClicks();
+    try {
+      document.body.innerHTML =
+        '<a href="https://example.com/report" download>report</a><a href="/report" download>local</a>';
+      const [external, local] = document.querySelectorAll("a");
+      expect(middleClick(external!).defaultPrevented).toBe(true);
+      expect(middleClick(local!).defaultPrevented).toBe(true);
+      await vi.waitFor(() => expect(openUrl).toHaveBeenCalledWith("https://example.com/report"));
+      expect(openUrl).toHaveBeenCalledTimes(1);
+    } finally {
+      off();
+    }
+  });
+
   it("opens a web link in the browser instead of letting the webview navigate (#4992)", async () => {
     const off = installLinkClicks();
     document.body.innerHTML = '<p><a href="https://example.com/pr/1"><code>#1</code></a><a href="/local">x</a></p>';
