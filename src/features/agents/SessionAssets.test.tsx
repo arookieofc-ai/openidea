@@ -66,6 +66,17 @@ describe("parseRemoteCoordinates", () => {
 });
 
 describe("extractSessionAssets", () => {
+  it("keeps Windows home paths from Markdown links and inline code as file artifacts", () => {
+    const result = extractSessionAssets({
+      task: makeTask({ cwd: "D:/repo", projectRoot: "D:/repo" }),
+      home: "C:/Users/alice",
+      entries: [{ type: "user", text: "[Report](~/docs/report.pdf) and `~/docs/design.docx`", attachments: [] }],
+    });
+    expect(result.artifacts.map((asset) => asset.key).sort()).toEqual([
+      "file:C:/Users/alice/docs/design.docx",
+      "file:C:/Users/alice/docs/report.pdf",
+    ]);
+  });
   it("extracts multi-repo PRs, gh pr CLI targets, created issues, referenced issues, websites, and artifact files", () => {
     const entries: AgentEntry[] = [
       {

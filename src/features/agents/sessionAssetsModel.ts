@@ -839,7 +839,7 @@ function fileAsset(
   home?: string | null,
 ): FileAsset | null {
   const trimmed = rawPath.trim();
-  if (!trimmed || /^[a-z][a-z\d+.-]*:/i.test(trimmed)) return null;
+  if (!trimmed || (!/^[a-z]:[\\/]/i.test(trimmed) && /^[a-z][a-z\d+.-]*:/i.test(trimmed))) return null;
   const expanded = /^~(?:[\\/]|$)/.test(trimmed) ? expandHomePath(trimmed, home) : trimmed;
   if (!expanded) return null;
   const normalized = expanded.replace(/\\/g, "/");
