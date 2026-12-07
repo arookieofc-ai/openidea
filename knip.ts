@@ -23,8 +23,22 @@ const config: KnipConfig = {
   // System tools used by formatting and language smoke fixtures.
   ignoreBinaries: ["rustfmt", "rustup", "composer", "make", "svn", "svnadmin"],
   compilers: {
-    // Fonts come in through `@import` in global.css.
-    css: (text: string) => [...text.matchAll(/(?<=@)import[^;]+/g)].join("\n"),
+    // Fonts come in through `@import` in global.css and package `url()`s in fonts.css.
+    css: (text: string) => {
+      const imports = [...text.matchAll(/(?<=@)import[^;]+/g)].map(([statement]) => statement);
+      for (const [, url] of text.matchAll(/url\(\s*["']?([^"')\s]+)["']?\s*\)/g)) {
+        // Local assets and `@/` aliases are not dependencies.
+        if (
+          !url.startsWith(".") &&
+          !url.startsWith("/") &&
+          !url.startsWith("@/") &&
+          !url.includes(":") &&
+          url.includes("/")
+        )
+          imports.push(`import '${url}';`);
+      }
+      return imports.join("\n");
+    },
   },
 };
 
