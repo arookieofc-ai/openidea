@@ -65,7 +65,16 @@ test("changes left out of a commit stay unchecked (#1539)", async ({ workbench: 
   );
 
   // IDEA's CommitStatusPanel: the count of what is included, beside the message toolbar (#7433).
-  await expect(panel.getByRole("status", { name: "Included changes" })).toHaveAttribute("title", "5 modified");
+  const legend = panel.getByRole("status", { name: "Included changes" });
+  await expect(legend).toHaveAttribute("title", "5 modified");
+  // Compact counts stay visible as symbols and readable as words.
+  await legend.evaluate((el) => {
+    el.parentElement!.style.width = "280px";
+  });
+  await expect(legend.getByText("*5", { exact: true })).toBeVisible();
+  await expect(legend).toMatchAriaSnapshot(`
+    - status "Included changes": 5 modified
+  `);
 
   await panel.getByRole("textbox", { name: "Commit message" }).fill("Commit 5 of 20");
   await panel.getByRole("button", { name: "Commit", exact: true }).click();
