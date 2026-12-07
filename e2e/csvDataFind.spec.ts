@@ -114,6 +114,7 @@ test("⌘G and ⇧⌘G step through the table's matches", async ({ workbench: pa
 
 test("⌘G in a Find bar left open on the text still steps through the text", async ({ workbench: page }) => {
   await openFile(page, "/dev/acme-api/people.csv", PEOPLE + "Zhao Lei,Shanghai\n");
+  await page.getByRole("tab", { name: "Text", exact: true }).click();
   await page.locator(".cm-content").click();
   await page.keyboard.press("Meta+f");
   const editorFind = page.getByRole("search", { name: "Find in file" });
