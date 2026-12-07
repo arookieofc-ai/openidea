@@ -123,7 +123,7 @@ function ToolOutput({ text }: { text: string }) {
 function InlineDiffOutput({ text }: { text: string }) {
   const lines = text.split("\n");
   const looksLikeDiff = lines.some((l) => l.startsWith("@@ ") || l.startsWith("+++ ") || l.startsWith("--- "));
-  if (!looksLikeDiff) {
+  if (!looksLikeDiff || lines.length > 120) {
     return (
       <pre className={styles.toolCardOutput}>
         <ToolOutput text={text} />
@@ -132,7 +132,7 @@ function InlineDiffOutput({ text }: { text: string }) {
   }
   return (
     <div className={styles.inlineDiff} role="region">
-      {lines.slice(0, 120).map((line, i) => {
+      {lines.map((line, i) => {
         const isAdd = line.startsWith("+") && !line.startsWith("+++");
         const isDel = line.startsWith("-") && !line.startsWith("---");
         const isHunk = line.startsWith("@@ ");
@@ -159,12 +159,19 @@ function InlineDiffOutput({ text }: { text: string }) {
 function SearchOutput({ text, cwd }: { text: string; cwd: string }) {
   const rawLines = text.split("\n").filter((l) => l.trim().length > 0);
   const parsed: Array<{ path: string; line: number; snippet: string }> = [];
-  for (const raw of rawLines.slice(0, 40)) {
+  if (rawLines.length > 40) {
+    return (
+      <pre className={styles.output}>
+        <ToolOutput text={text} />
+      </pre>
+    );
+  }
+  for (const raw of rawLines) {
     const m = /^([^\s:][^:\n]*):(\d+):(.*)$/.exec(raw);
     if (!m) break;
     parsed.push({ path: m[1]!, line: Number(m[2]), snippet: m[3]!.trim() });
   }
-  if (parsed.length === 0 || parsed.length < Math.min(rawLines.length, 3)) {
+  if (!parsed.length || parsed.length !== rawLines.length) {
     return (
       <pre className={styles.output}>
         <ToolOutput text={text} />

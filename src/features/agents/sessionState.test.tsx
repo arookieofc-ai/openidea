@@ -723,6 +723,25 @@ describe("folded content", () => {
   });
 });
 
+describe("expanded tool output", () => {
+  const matches = Array.from({ length: 41 }, (_, i) => `src/a.ts:${i + 1}:match ${i + 1}`);
+  it.each([
+    { kind: "search", output: matches.join("\n"), last: "match 41" },
+    { kind: "search", output: [...matches.slice(0, 3), "search failed"].join("\n"), last: "search failed" },
+    {
+      kind: "edit",
+      output: ["@@ -1 +1 @@", ...Array(119).fill(" context"), "+last hunk"].join("\n"),
+      last: "+last hunk",
+    },
+  ])("retains $last", ({ kind, output, last }) => {
+    const diffs = kind === "edit" ? [{ path: "/project/a.ts", added: 1, removed: 0 }] : [];
+    const transcript = [tool("live", { kind, status: "running", output, diffs })];
+    useAgents.setState({ entries: new Map([["A", transcript]]) });
+    render(<SessionEditor input={input("A")} />);
+    expect(stream()).toHaveTextContent(last);
+  });
+});
+
 describe("message code blocks", () => {
   it("shows a terminal block as a card, folding long output", async () => {
     const output = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n");
