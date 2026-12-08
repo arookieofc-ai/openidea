@@ -130,6 +130,19 @@ function ListPopup({ popup }: { popup: Extract<LspPopup, { kind: "list" }> }) {
   // Choosers highlight what the selected row would act on.
   useEffect(() => activeItem?.onActive?.(), [activeItem]);
 
+  // Open the submenu when a row with submenu becomes active (hover or keyboard).
+  const activeIndexInRows = rows.findIndex((r) => r.kind === "action" && r.item.id === activeItem?.id);
+  useEffect(() => {
+    if (!activeItem?.submenu?.length || activeItem.disabled) {
+      setSub(null);
+      return;
+    }
+    const rowEl = bodyRef.current?.querySelector<HTMLElement>(
+      `[data-testid="list-popup-item"]:nth-of-type(${activeIndexInRows + 1})`,
+    );
+    openSub(activeItem, rowEl);
+  }, [activeItem?.id, activeIndexInRows]);
+
   const [preview, setPreview] = useState<{ id: string; data: ListPreview | null } | null>(null);
   const fetchPreview = popup.preview;
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
