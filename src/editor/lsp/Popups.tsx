@@ -130,19 +130,6 @@ function ListPopup({ popup }: { popup: Extract<LspPopup, { kind: "list" }> }) {
   // Choosers highlight what the selected row would act on.
   useEffect(() => activeItem?.onActive?.(), [activeItem]);
 
-  // Open the submenu when a row with submenu becomes active (hover or keyboard).
-  const activeIndexInRows = rows.findIndex((r) => r.kind === "action" && r.item.id === activeItem?.id);
-  useEffect(() => {
-    if (!activeItem?.submenu?.length || activeItem.disabled) {
-      setSub(null);
-      return;
-    }
-    const rowEl = bodyRef.current?.querySelector<HTMLElement>(
-      `[data-testid="list-popup-item"]:nth-of-type(${activeIndexInRows + 1})`,
-    );
-    openSub(activeItem, rowEl);
-  }, [activeItem?.id, activeIndexInRows]);
-
   const [preview, setPreview] = useState<{ id: string; data: ListPreview | null } | null>(null);
   const fetchPreview = popup.preview;
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
@@ -186,6 +173,18 @@ function ListPopup({ popup }: { popup: Extract<LspPopup, { kind: "list" }> }) {
     setSub(null);
     bodyRef.current?.querySelector<HTMLElement>('[role="listbox"]')?.focus();
   };
+  // The submenu shown for the active row: closing it or moving to another row hides it.
+  const shownSub = sub && activeItem?.id === sub.item.id ? sub : null;
+
+  // Open the submenu when a row with submenu becomes active (hover or keyboard).
+  const activeIndexInRows = rows.findIndex((r) => r.kind === "action" && r.item.id === activeItem?.id);
+  useEffect(() => {
+    if (!activeItem?.submenu?.length || activeItem.disabled) return;
+    const rowEl = bodyRef.current?.querySelector<HTMLElement>(
+      `[data-testid="list-popup-item"]:nth-of-type(${activeIndexInRows + 1})`,
+    );
+    openSub(activeItem, rowEl);
+  }, [activeItem?.id, activeIndexInRows]);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -400,10 +399,10 @@ function ListPopup({ popup }: { popup: Extract<LspPopup, { kind: "list" }> }) {
         </div>
       </div>
       {popup.preview && <ListPreviewPanel preview={shownPreview} themeClasses={popup.themeClasses} />}
-      {sub?.item.submenu && (
+      {shownSub?.item.submenu && (
         <Popup
           open
-          anchor={sub.anchor}
+          anchor={shownSub.anchor}
           placement="right-start"
           offset={2}
           role="presentation"
@@ -411,7 +410,12 @@ function ListPopup({ popup }: { popup: Extract<LspPopup, { kind: "list" }> }) {
           onClose={closeSub}
           className={styles.subMenu}
         >
-          <MenuList items={sub.item.submenu} aria-label={sub.item.label} onDone={closePopup} onCloseLevel={closeSub} />
+          <MenuList
+            items={shownSub.item.submenu}
+            aria-label={shownSub.item.label}
+            onDone={closePopup}
+            onCloseLevel={closeSub}
+          />
         </Popup>
       )}
     </Popup>
