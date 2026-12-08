@@ -1,6 +1,6 @@
 /**
  * Auxiliary windows: Settings, comparison, deployment and dialog windows (New Project, Get from VCS,
- * Remote Development) that belong
+ * Remote Development, Run/Debug Configurations) that belong
  * to a project window (their parent) and share its project. Labels name the
  * kind and the parent (`settings-main`, `comparison-project-2-3`), mirroring
  * `windows::auxiliary` in src-tauri/src/windows.rs.
@@ -17,7 +17,8 @@ export type AuxKind =
   | "deployment"
   | "new-project"
   | "clone"
-  | "connect";
+  | "connect"
+  | "run-configs";
 
 /** Kinds with several windows per parent (`<kind>-<parent>-<n>`); the others have one (`<kind>-<parent>`). */
 const MULTIPLE: ReadonlySet<AuxKind> = new Set(["comparison", "diff", "editor"]);
@@ -30,9 +31,10 @@ const KINDS: readonly AuxKind[] = [
   "new-project",
   "clone",
   "connect",
+  "run-configs",
 ];
 /** Kinds that show none of the parent's documents (`AuxKind::shares_documents` in windows.rs). */
-const WITHOUT_DOCUMENTS: ReadonlySet<AuxKind> = new Set(["settings", "new-project", "clone", "connect"]);
+const WITHOUT_DOCUMENTS: ReadonlySet<AuxKind> = new Set(["settings", "new-project", "clone", "connect", "run-configs"]);
 
 /** An auxiliary window reports to its parent whether it closed, and which documents it released. */
 export const AUX_CLOSED = "openidea://auxiliary/closed";
