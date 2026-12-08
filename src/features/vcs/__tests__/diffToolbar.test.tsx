@@ -180,7 +180,9 @@ describe("Diff toolbar", () => {
     const mounted = render(<DiffEditor input={{ ...input, data } as EditorInput} />);
     await waitFor(() => expect(mounted.container.querySelectorAll(".cm-diffLine-inserted")).toHaveLength(3));
     expect(mounted.container.querySelector(".cm-mergeView")).toBeNull();
-    expect(mounted.container.querySelector(".cm-changedText, .cm-diffChunkWord")).toBeNull();
+    expect(
+      mounted.container.querySelector(".cm-changedText, .cm-deletedText, .cm-diffWord, .cm-diffChunkWord"),
+    ).toBeNull();
     expect(wordsIn(mounted.container)).toEqual([]);
     mounted.unmount();
     localStorage.removeItem("openidea.vcs.diffOptions");
