@@ -13209,5 +13209,18 @@
   "JAR manifest: java -cp classpath.jar className [args]": "JAR 清单：java -cp classpath.jar className [args]",
   "@argfile (Java 9+): java @argfile className [args]": "@argfile（Java 9+）：java @argfile className [args]",
   "On Java 8 a JAR manifest hides its jars from classpath*: scans of a package root (Spring resource patterns)": "在 Java 8 上，JAR 清单中的 jar 不会出现在对包根目录的 classpath*: 扫描中（Spring 资源匹配）",
-  "Shortcut Conflicts": "快捷键冲突"
+  "Shortcut Conflicts": "快捷键冲突",
+  "Vim Action List…": "Vim 操作列表…",
+  "Browse action IDs for :action and .ideavimrc mappings": "浏览可用于 :action 和 .ideavimrc 映射的操作 ID",
+  "Action List…": "操作列表…",
+  "Vim Action List": "Vim 操作列表",
+  "Filter by action ID, IDEA ID, name, or shortcut": "按操作 ID、IDEA ID、名称或快捷键筛选",
+  "No matching actions": "没有匹配的操作",
+  "{count} matching action": "{count} 个匹配操作",
+  "{count} matching actions": "{count} 个匹配操作",
+  "Press Enter to copy action ID": "按 Enter 复制操作 ID",
+  "Copy ID": "复制 ID",
+  "Copy Action ID": "复制操作 ID",
+  "Copy IDEA Action ID": "复制 IDEA 操作 ID",
+  "Run Action": "运行操作"
 }
