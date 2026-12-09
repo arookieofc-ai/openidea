@@ -724,7 +724,8 @@ impl AuxKind {
         self.dialog()
     }
 
-    /// Needs its parent to have a project open.
+    /// Non-dialog auxiliary windows always need a project; `RunConfigs` is a [`Self::dialog`]
+    /// window that edits a project's run configurations, so its parent also needs an open project.
     fn needs_project(self) -> bool {
         !self.dialog() || matches!(self, AuxKind::RunConfigs)
     }

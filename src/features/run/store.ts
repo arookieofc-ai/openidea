@@ -2162,6 +2162,7 @@ export function resetRuns(stopBackend = true) {
   for (const rt of runtimes.values()) cancelFlush(rt);
   runtimes.clear();
   pendingExits.clear();
+  pendingModifyCancels.clear();
   resetTomcatSessions();
   useRun.setState({
     configs: [],
@@ -2185,13 +2186,15 @@ export function resetRuns(stopBackend = true) {
   });
 }
 
-let pendingModifyCancel: (() => void) | null = null;
+const pendingModifyCancels = new Map<string, () => void>();
 
-/** Settles a pending "Modify Run Configuration…" when the standalone window saves or closes. */
+/** Settles all pending "Modify Run Configuration…" entries when the standalone window saves or closes. */
 export function settlePendingModify(saved: boolean) {
-  const cancel = pendingModifyCancel;
-  pendingModifyCancel = null;
-  if (!saved) cancel?.();
+  const cancels = [...pendingModifyCancels.values()];
+  pendingModifyCancels.clear();
+  if (!saved) {
+    for (const cancel of cancels) cancel();
+  }
 }
 
 /**
@@ -2209,7 +2212,7 @@ export function modifyTemporary(config: RunConfig) {
     persistTemporary();
   };
   const openInPage = () => {
-    pendingModifyCancel = null;
+    pendingModifyCancels.delete(adopted.id);
     const unsub = useRun.subscribe((s, prev) => {
       if (s.editorOpen || !prev.editorOpen) return;
       unsub();
@@ -2224,7 +2227,7 @@ export function modifyTemporary(config: RunConfig) {
     });
   };
   if (isTauri() && !isRemoteWindow()) {
-    pendingModifyCancel = revertIfTemporary;
+    pendingModifyCancels.set(adopted.id, revertIfTemporary);
     void import("./runConfigsWindow")
       .then((m) => m.openRunConfigsWindow({ target: adopted.id, dirty: true }))
       .then((opened) => {
