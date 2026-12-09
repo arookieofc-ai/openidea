@@ -506,6 +506,7 @@
   "menu.macro.playBack": "回放上一个宏",
   "menu.macro.playSaved": "播放已保存的宏…",
   "menu.macro.edit": "编辑宏…",
+  "menu.mobile.pairSshDevice": "通过 SSH 配对移动设备…",
   "menu.bookmarks": "书签",
   "menu.navigate.toggleBookmarkWithMnemonic": "使用助记符切换书签",
   "menu.navigate.nextBookmark": "下一个书签",

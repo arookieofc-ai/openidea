@@ -506,6 +506,7 @@
   "menu.macro.playBack": "Play Back Last Macro",
   "menu.macro.playSaved": "Play Saved Macros…",
   "menu.macro.edit": "Edit Macros…",
+  "menu.mobile.pairSshDevice": "Pair Mobile over SSH…",
   "menu.bookmarks": "Bookmarks",
   "menu.navigate.toggleBookmarkWithMnemonic": "Toggle Bookmark with Mnemonic",
   "menu.navigate.nextBookmark": "Next Bookmark",
