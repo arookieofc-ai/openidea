@@ -12,6 +12,8 @@ import { canSend, type ComposerDraft, type FileRef } from "./composerModel";
 /** New Task page settings (its text lives in the `HOME` composer). */
 export interface Draft {
   projectRoot?: string | null;
+  /** A root picked in the Where picker that is not the window project or a workspace member. */
+  chosenRoot?: string | null;
   provider: string;
   /** Settings chosen for the next task, by option id (reset when the agent changes). */
   config: Record<string, string>;
