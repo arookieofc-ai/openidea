@@ -13226,5 +13226,11 @@
   "Move Splitter to Far Left": "将分屏移至最左侧",
   "Move Splitter to Far Right": "将分屏移至最右侧",
   "Move Splitter to Top": "将分屏移至最顶部",
-  "Move Splitter to Bottom": "将分屏移至最底部"
+  "Move Splitter to Bottom": "将分屏移至最底部",
+  "Push Image…": "推送镜像…",
+  "Push Image": "推送镜像",
+  "Push as:": "推送为：",
+  "e.g. registry.example.com/team/app:1.0": "例如 registry.example.com/team/app:1.0",
+  "Pushing {target}…": "正在推送 {target}…",
+  "Could not push {target}": "无法推送 {target}"
 }
