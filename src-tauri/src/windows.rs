@@ -682,7 +682,7 @@ pub enum AuxKind {
 }
 
 impl AuxKind {
-    const ALL: [AuxKind; 9] = [
+    const ALL: [AuxKind; 10] = [
         AuxKind::Settings,
         AuxKind::Comparison,
         AuxKind::Diff,
