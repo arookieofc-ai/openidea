@@ -1208,8 +1208,9 @@ test("requires McpConfirmHost confirmation even when MCP brave mode is enabled a
   await expect(provenance).toContainText("Morning PR & CI Triage");
   await expect(provenance).toContainText("#4");
 
-  // Expand the collapsed process group inside the visible scheduled run session, then expand the failed tool entry
-  const processGroup = page.locator("summary", { hasText: /Read 1 file · 1 other tool call$/ });
+  // Expand the collapsed process group inside the visible scheduled run session, then expand the failed tool entry.
+  // The summary also carries telemetry chips and a Trace button, so match the label without anchoring at the end.
+  const processGroup = page.locator("summary", { hasText: /Read 1 file · 1 other tool call/ });
   await expect(processGroup).toBeVisible();
   await processGroup.click();
 
