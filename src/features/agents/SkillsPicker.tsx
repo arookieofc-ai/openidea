@@ -35,6 +35,8 @@ import {
 export interface SkillsPickerProps {
   provider: string;
   overrides: Readonly<Record<string, AgentSkillMode>> | undefined;
+  /** Optional Level 0 invocation counts per skill name (lowercase key). */
+  usageBySkill?: ReadonlyMap<string, number>;
   onChange: (nextOverrides: Record<string, AgentSkillMode>) => void;
   disabled?: boolean;
   /** True while the session is actively running a turn (changes apply on the next turn). */
@@ -58,6 +60,7 @@ function ModePill({ mode }: { mode: AgentSkillMode }) {
 export function SkillsPicker({
   provider,
   overrides,
+  usageBySkill,
   onChange,
   disabled = false,
   busy = false,
@@ -117,7 +120,13 @@ export function SkillsPicker({
         return (
           <>
             {groups.map((group) => (
-              <GroupRows key={group.source} source={group.source} items={group.items} onToggle={handleToggleItem} />
+              <GroupRows
+                key={group.source}
+                source={group.source}
+                items={group.items}
+                usageBySkill={usageBySkill}
+                onToggle={handleToggleItem}
+              />
             ))}
             {groups.length === 0 && (
               <PickerEmpty>
@@ -134,10 +143,12 @@ export function SkillsPicker({
 function GroupRows({
   source,
   items,
+  usageBySkill,
   onToggle,
 }: {
   source: ResolvedSessionSkills["groups"][number]["source"];
   items: readonly SessionSkillItem[];
+  usageBySkill?: ReadonlyMap<string, number>;
   onToggle: (item: SessionSkillItem, enabled: boolean) => void;
 }) {
   const tx = useTx();
@@ -146,13 +157,26 @@ function GroupRows({
     <>
       <PickerGroupLabel title={group.paths}>{tx(group.label)}</PickerGroupLabel>
       {items.map((item) => (
-        <SessionSkillRow key={item.name} item={item} onToggle={(on) => onToggle(item, on)} />
+        <SessionSkillRow
+          key={item.name}
+          item={item}
+          uses={usageBySkill?.get(item.name.toLowerCase())}
+          onToggle={(on) => onToggle(item, on)}
+        />
       ))}
     </>
   );
 }
 
-function SessionSkillRow({ item, onToggle }: { item: SessionSkillItem; onToggle: (enabled: boolean) => void }) {
+function SessionSkillRow({
+  item,
+  uses,
+  onToggle,
+}: {
+  item: SessionSkillItem;
+  uses?: number;
+  onToggle: (enabled: boolean) => void;
+}) {
   const tx = useTx();
   const { skill } = item.state;
   const description = skill.description;
@@ -162,6 +186,7 @@ function SessionSkillRow({ item, onToggle }: { item: SessionSkillItem; onToggle:
       pills={
         <>
           <ModePill mode={item.mode} />
+          {uses != null && uses > 0 && <PickerPill>{`${uses}×`}</PickerPill>}
           {item.overridden && <PickerSessionPill />}
           {skill.contextFork && <PickerPill>fork</PickerPill>}
           {(skill.paths?.length ?? 0) > 0 && <PickerPill>paths</PickerPill>}
