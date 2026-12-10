@@ -116,6 +116,6 @@
   border-radius: var(--radius-small);
   background: var(--bg-feedback-success);
   color: var(--success);
-  font-size: var(--fs-label-tiny);
+  font-size: var(--fs-tiny);
   font-weight: 600;
 }
