@@ -195,6 +195,35 @@ describe("comparison row keys", () => {
   });
 });
 
+describe("collectBatchTasks titles", () => {
+  const judgeFor = (batchId: string, title: string) =>
+    makeBatchTask("judge", batchId, 0, 1, "Judge", {
+      title,
+      batch: { id: batchId, role: "judge", index: 0, count: 1, label: "Judge" },
+    });
+
+  it("falls back to the judge title when every attempt title is blank", () => {
+    const batchId = "batch-blank";
+    const blank = makeBatchTask("a1", batchId, 0, 2, "Claude Code · opus-4.6", { title: "" });
+    const blank2 = makeBatchTask("a2", batchId, 1, 2, "Codex · gpt-5.4", { title: "" });
+    const judge = judgeFor(batchId, "Judge: Add profile display name validation");
+    expect(collectBatchTasks([blank, blank2, judge], batchId).title).toBe("Add profile display name validation");
+  });
+
+  it("prefers an attempt title over the judge title", () => {
+    const batchId = "batch-named";
+    const named = makeBatchTask("a1", batchId, 0, 1, "Claude Code · opus-4.6", { title: "Named run" });
+    const judge = judgeFor(batchId, "Judge: Named run");
+    expect(collectBatchTasks([named, judge], batchId).title).toBe("Named run");
+  });
+
+  it("stays empty when there is no attempt title and no judge", () => {
+    const batchId = "batch-empty";
+    const blank = makeBatchTask("a1", batchId, 0, 1, "Claude Code · opus-4.6", { title: "" });
+    expect(collectBatchTasks([blank], batchId).title).toBe("");
+  });
+});
+
 describe("parallel model comparison", () => {
   beforeEach(() => {
     disconnect();
