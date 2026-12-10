@@ -13,6 +13,7 @@ import type { PageSpec } from "../pages/spec";
 afterEach(cleanup);
 
 const APPEARANCE_CONTEXT = { pageId: "appearance", scope: "global" } as const;
+const GENERAL_CONTEXT = { pageId: "general", scope: "global" } as const;
 
 const PAGE: PageSpec = {
   id: "test.dependentOptions",
@@ -120,5 +121,34 @@ describe("dependent options of a checkbox", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Use project colors in main toolbar" }));
     expect(slider).toBeDisabled();
     expect(input).toBeDisabled();
+  });
+
+  it("disables Open project in while Merge all project windows is checked", () => {
+    const general = BEHAVIOR_PAGES.find((p) => p.id === "general")!;
+    expect(pageLabels(general.id)).toContain("Merge all project windows");
+
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    settings.general.openProjectIn = "same";
+    useProject.setState({ settings, project: null });
+    openSettings(general.id);
+    render(
+      <PageContext.Provider value={GENERAL_CONTEXT}>
+        <OptionsPage spec={general} />
+      </PageContext.Provider>,
+    );
+
+    const mergeAll = screen.getByRole("checkbox", { name: "Merge all project windows" });
+    const radios = screen.getAllByRole("radio");
+    expect(mergeAll).not.toBeChecked();
+    for (const radio of radios) expect(radio).toBeEnabled();
+
+    fireEvent.click(mergeAll);
+    expect(mergeAll).toBeChecked();
+    for (const radio of radios) expect(radio).toBeDisabled();
+
+    fireEvent.click(mergeAll);
+    expect(mergeAll).not.toBeChecked();
+    for (const radio of radios) expect(radio).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "Current window" })).toBeChecked();
   });
 });

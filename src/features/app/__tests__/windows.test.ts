@@ -843,6 +843,17 @@ describe("Project tabs", () => {
     expect(openProject).not.toHaveBeenCalled();
     expect(confirmLeaveProject).not.toHaveBeenCalled();
   });
+  it("merges opened projects as tabs without asking when mergeAllProjectWindows is enabled", async () => {
+    useProject.setState({
+      ...projectState("/p/a"),
+      settings: { general: { openProjectIn: "ask", mergeAllProjectWindows: true } },
+    } as never);
+    windowOpenProject.mockResolvedValue(ok({ kind: "opened", label: "main-2" }));
+    await openProjectWithPolicy("/p/b", ["/p/b/file.txt"]);
+    expect(ask).not.toHaveBeenCalled();
+    expect(confirmProjectTrust).toHaveBeenCalledWith("/p/b", "local");
+    expect(windowOpenProject).toHaveBeenCalledWith("/p/b", true, ["/p/b/file.txt"], true);
+  });
   it("groups the window that already has the project", async () => {
     useProject.setState(projectState("/p/a"));
     vi.mocked(ask).mockResolvedValueOnce({ button: "tab", checked: false });

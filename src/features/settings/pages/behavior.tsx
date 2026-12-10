@@ -629,13 +629,20 @@ const OPEN_IN: Array<{ value: OpenProjectIn; label: string }> = [
 
 function OpenProjectInRow() {
   const [value, set] = useSetting<OpenProjectIn>("general.openProjectIn");
+  const [mergeAll] = useSetting<boolean>("general.mergeAllProjectWindows");
   const name = useId();
   return (
-    <Row label="Open project in">
+    <Row label="Open project in" disabled={mergeAll}>
       <div className={styles.radios} role="radiogroup" aria-label={tx("Open project in")}>
         {OPEN_IN.map((o) => (
-          <label key={o.value} className={styles.radio}>
-            <input type="radio" name={name} checked={value === o.value} onChange={() => set(o.value)} />
+          <label key={o.value} className={clsx(styles.radio, mergeAll && styles.disabled)}>
+            <input
+              type="radio"
+              name={name}
+              checked={value === o.value}
+              disabled={mergeAll}
+              onChange={() => set(o.value)}
+            />
             <SearchLabel text={o.label} />
           </label>
         ))}
@@ -1151,9 +1158,15 @@ export const BEHAVIOR_PAGES: PageSpec[] = [
         options: [
           { kind: "toggle", key: "general.reopenLastProject", label: "Reopen projects on startup" },
           {
+            kind: "toggle",
+            key: "general.mergeAllProjectWindows",
+            label: "Merge all project windows",
+            hint: "Open every project as a tab in an existing project window.",
+          },
+          {
             kind: "custom",
             label: "Open project in",
-            keywords: ["New window", "Current window", "Ask"],
+            keywords: ["New window", "Current window", "New tab in current window", "Ask"],
             component: OpenProjectInRow,
           },
           { kind: "custom", label: "Default directory", component: DefaultDirectoryRow },

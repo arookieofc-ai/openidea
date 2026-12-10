@@ -24,15 +24,20 @@ export function projectWindowOverride(e: ModifierKeys): ProjectWindowOverride | 
   return e.altKey ? "same" : null;
 }
 
-/** "Open project in": `new` | `same` | `ask`. */
+/** "Open project in": `new` | `same` | `ask` | `tab`. */
 export function openPolicy(): "ask" | "new" | "same" | "tab" {
   const v = useProject.getState().settings?.general?.openProjectIn;
   return v === "new" || v === "same" || v === "tab" ? v : "ask";
 }
 
+/** Global "Merge all project windows": open every project as a tab in an existing project window. */
+export function mergeAllProjectWindows(): boolean {
+  return useProject.getState().settings?.general?.mergeAllProjectWindows === true;
+}
+
 /**
  * The window to open project `name` in: this one when it has no project (or LightEdit session), else
- * per "Open project in", asking when set to (and remembering "Don't ask again").
+ * per "Merge all project windows" / "Open project in", asking when set to (and remembering "Don't ask again").
  * `null`: cancelled.
  */
 export async function chooseProjectWindow(
@@ -47,6 +52,7 @@ export async function chooseProjectWindow(
   // own joined to this one's group, so it takes remote projects and remote windows too.
   const canTab = !!project;
   const canAttach = allowAttach && canTab && !isRemoteWindow();
+  if (mergeAllProjectWindows()) return canTab ? "tab" : "new";
   const mode = openPolicy();
   // A project tab needs this window's project beside it; without one, a new window is the closest.
   if (mode === "tab") return canTab ? "tab" : "new";

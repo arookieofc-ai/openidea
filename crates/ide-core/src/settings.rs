@@ -1170,8 +1170,10 @@ pub struct GeneralSettings {
     pub close_without_welcome: bool,
     /// When on, closing a window drops its saved editor tabs, so they are not restored next time.
     pub close_tabs_with_window: bool,
-    /// Where Open… puts a project while one is open: `ask` | `new` | `same` | `attach`.
+    /// Where Open… puts a project while one is open: `ask` | `new` | `same` | `tab`.
     pub open_project_in: String,
+    /// Always merge project windows as tabs into an existing project window. Global only.
+    pub merge_all_project_windows: bool,
     /// What closing a remote development window does with its backend: `ask` | `keep` | `stop`.
     pub close_remote_window: String,
     /// Initial folder of the Open / Clone dialogs; empty = the OS default.
@@ -1204,6 +1206,7 @@ impl Default for GeneralSettings {
             close_without_welcome: false,
             close_tabs_with_window: false,
             open_project_in: "ask".into(),
+            merge_all_project_windows: false,
             close_remote_window: "ask".into(),
             default_project_directory: String::new(),
             save_on_idle: false,

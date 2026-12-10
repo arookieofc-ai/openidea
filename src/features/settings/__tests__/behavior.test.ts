@@ -260,6 +260,12 @@ it("loads an old attach setting as ask", () => {
   expect(validateGeneralExtras({ openProjectIn: "tab" }).openProjectIn).toBe("tab");
 });
 
+it("defaults mergeAllProjectWindows to off and validates stored values", () => {
+  expect(validateGeneralExtras({}).mergeAllProjectWindows).toBe(false);
+  expect(validateGeneralExtras({ mergeAllProjectWindows: true }).mergeAllProjectWindows).toBe(true);
+  expect(validateGeneralExtras({ mergeAllProjectWindows: "yes" }).mergeAllProjectWindows).toBe(false);
+});
+
 it("clamps projectColorStrength to 10–70% and scales the header wash only when it leaves the 22% default", () => {
   expect(validateAppearanceExtras({}).projectColorStrength).toBe(22);
   expect(validateAppearanceExtras({ projectColorStrength: 2 }).projectColorStrength).toBe(10);

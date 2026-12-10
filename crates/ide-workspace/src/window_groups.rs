@@ -13,6 +13,22 @@ pub fn merge_candidates(windows: &[String], caller: &str, is_project: impl Fn(&s
     windows.iter().filter(|label| is_project(label)).cloned().collect()
 }
 
+/// Chooses the existing project window a new (or ungrouped) project window should join as a tab
+/// when `general.mergeAllProjectWindows` is enabled: prefers `preferred`, else the first eligible
+/// project window in `windows`, skipping `exclude` (when joining an already-existing window).
+pub fn merge_anchor(
+    windows: &[String],
+    preferred: Option<&str>,
+    exclude: Option<&str>,
+    is_project: impl Fn(&str) -> bool,
+) -> Option<String> {
+    let eligible = |label: &str| exclude != Some(label) && is_project(label);
+    if let Some(label) = preferred.filter(|label| eligible(label)) {
+        return Some(label.to_owned());
+    }
+    windows.iter().find(|label| eligible(label)).cloned()
+}
+
 /// Platform adapters supply the system's tab preference and active project state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TabbingPreference {
@@ -50,6 +66,10 @@ pub struct WindowGroups {
 impl WindowGroups {
     pub fn group(&self, member: &str) -> Option<&WindowGroup> {
         self.groups.iter().find(|g| g.members.iter().any(|m| m == member))
+    }
+
+    pub fn in_same_group(&self, a: &str, b: &str) -> bool {
+        self.group(a).is_some_and(|g| g.members.iter().any(|m| m == b))
     }
 
     pub fn groups(&self) -> &[WindowGroup] {
@@ -318,5 +338,27 @@ mod tests {
         );
         assert!(merge_candidates(&windows, "welcome", is_project).is_empty());
         assert!(merge_candidates(&windows, "light", is_project).is_empty());
+    }
+
+    #[test]
+    fn merge_anchor_prefers_active_project_and_falls_back_to_any_other_project() {
+        let windows = members(&["welcome", "main", "project-1", "light"]);
+        let is_project = |label: &str| matches!(label, "main" | "project-1");
+
+        assert_eq!(merge_anchor(&windows, Some("project-1"), None, is_project), Some("project-1".into()));
+        assert_eq!(merge_anchor(&windows, Some("welcome"), None, is_project), Some("main".into()));
+        assert_eq!(merge_anchor(&windows, Some("main"), Some("main"), is_project), Some("project-1".into()));
+        assert_eq!(merge_anchor(&windows, Some("main"), Some("project-1"), is_project), Some("main".into()));
+        assert_eq!(merge_anchor(&members(&["main"]), Some("main"), Some("main"), |l| l == "main"), None);
+        assert_eq!(merge_anchor(&members(&["welcome", "light"]), Some("welcome"), None, |_| false), None);
+    }
+
+    #[test]
+    fn in_same_group_tracks_membership() {
+        let mut groups = WindowGroups::default();
+        groups.merge(members(&["a", "b"]), "a").unwrap();
+        assert!(groups.in_same_group("a", "b"));
+        assert!(!groups.in_same_group("a", "c"));
+        assert!(!groups.in_same_group("c", "d"));
     }
 }

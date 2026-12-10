@@ -11026,8 +11026,10 @@ export type GeneralSettings = {
 	closeWithoutWelcome?: boolean,
 	/**  When on, closing a window drops its saved editor tabs, so they are not restored next time. */
 	closeTabsWithWindow?: boolean,
-	/**  Where Open… puts a project while one is open: `ask` | `new` | `same` | `attach`. */
+	/**  Where Open… puts a project while one is open: `ask` | `new` | `same` | `tab`. */
 	openProjectIn?: string,
+	/**  Always merge project windows as tabs into an existing project window. Global only. */
+	mergeAllProjectWindows?: boolean,
 	/**  What closing a remote development window does with its backend: `ask` | `keep` | `stop`. */
 	closeRemoteWindow?: string,
 	/**  Initial folder of the Open / Clone dialogs; empty = the OS default. */

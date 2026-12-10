@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useProject } from "@/platform/project";
 import type { RemoteTarget } from "@/platform/ipc";
 import { usePlatform } from "@/platform/platformInfo";
-import { chooseProjectWindow, openPolicy, openRemoteProject, projectWindowOverride } from "./projectWindow";
+import {
+  chooseProjectWindow,
+  mergeAllProjectWindows,
+  openPolicy,
+  openRemoteProject,
+  projectWindowOverride,
+} from "./projectWindow";
 import { ask } from "./messages";
 import { commands } from "@/platform/ipc";
 
@@ -80,6 +86,24 @@ it("opens a project tab by policy, or a new window when this one can't take one"
   expect(await chooseProjectWindow("B")).toBe("new");
   expect(ask).not.toHaveBeenCalled();
 });
+
+it.each(["ask", "new", "same", "tab"] as const)(
+  "merges every project open as a tab when mergeAllProjectWindows is enabled (openProjectIn=%s)",
+  async (openProjectIn) => {
+    expect(mergeAllProjectWindows()).toBe(false);
+    useProject.setState({
+      project: { root: "/a", name: "A", settings: {}, trusted: true, isGit: false },
+      settings: { general: { openProjectIn, mergeAllProjectWindows: true } } as never,
+      lightEdit: false,
+    });
+    expect(mergeAllProjectWindows()).toBe(true);
+    expect(await chooseProjectWindow("B")).toBe("tab");
+    expect(await chooseProjectWindow("remote", false)).toBe("tab");
+    useProject.setState({ project: null, lightEdit: true });
+    expect(await chooseProjectWindow("B")).toBe("new");
+    expect(ask).not.toHaveBeenCalled();
+  },
+);
 
 describe("a recent project opened with a modifier key", () => {
   const mods = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };

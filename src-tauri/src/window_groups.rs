@@ -21,6 +21,85 @@ fn is_project_window(app: &AppHandle, label: &str) -> bool {
     state.remote_dev.get(label).is_some() || state.project(label).is_ok_and(|p| !p.light)
 }
 
+fn is_project_or_opening_window(app: &AppHandle, label: &str) -> bool {
+    is_project_window(app, label)
+        || app
+            .try_state::<WindowsState>()
+            .and_then(|s| s.pending(label))
+            .is_some_and(|l| l.project.is_some() || l.remote.is_some())
+}
+
+pub fn merge_all_enabled(app: &AppHandle) -> bool {
+    app.try_state::<AppState>().is_some_and(|s| s.global_settings.effective().general.merge_all_project_windows)
+}
+
+pub fn in_same_group(app: &AppHandle, a: &str, b: &str) -> bool {
+    app.try_state::<WindowsState>().is_some_and(|s| s.groups.lock().in_same_group(a, b))
+}
+
+/// Existing project window a new or ungrouped project window should join when
+/// `general.mergeAllProjectWindows` is enabled.
+pub fn merge_anchor(app: &AppHandle, exclude: Option<&str>) -> Option<WebviewWindow> {
+    let windows = app.webview_windows();
+    let focused = windows
+        .values()
+        .find(|w| w.is_focused().unwrap_or(false))
+        .map(|w| w.label().to_owned())
+        .or_else(|| app.try_state::<WindowsState>().and_then(|s| s.last_focused()));
+    let preferred = focused.as_deref().map(|label| windows::auxiliary_parent(label).unwrap_or(label));
+    let all = windows::project_window_labels(app);
+    let anchor = ide_workspace::window_groups::merge_anchor(&all, preferred, exclude, |label| {
+        is_project_or_opening_window(app, label)
+    })?;
+    windows.get(&anchor).cloned()
+}
+
+/// Merges `label` into an existing project window's tab group when `general.mergeAllProjectWindows`
+/// is enabled (for example, a Welcome window that just opened a project).
+pub fn ensure_merged_into_existing(app: &AppHandle, label: &str) -> IdeResult<bool> {
+    if !merge_all_enabled(app) || !is_project_window(app, label) {
+        return Ok(false);
+    }
+    let Some(anchor) = merge_anchor(app, Some(label)) else {
+        return Ok(false);
+    };
+    if in_same_group(app, anchor.label(), label) {
+        return Ok(false);
+    }
+    join(app, anchor.label(), label)?;
+    Ok(true)
+}
+
+/// Merges every open project window into one tab group when `general.mergeAllProjectWindows` is
+/// turned on, if at least two project windows are open and not already in a single group.
+pub async fn merge_all_if_needed(app: &AppHandle, preferred: Option<&str>) -> IdeResult<()> {
+    if !merge_all_enabled(app) {
+        return Ok(());
+    }
+    let all = windows::project_window_labels(app);
+    let projects: Vec<String> = all.into_iter().filter(|label| is_project_window(app, label)).collect();
+    if projects.len() < 2 {
+        return Ok(());
+    }
+    let caller = preferred
+        .map(|label| windows::auxiliary_parent(label).unwrap_or(label))
+        .filter(|label| projects.iter().any(|p| p == label))
+        .map(str::to_owned)
+        .or_else(|| merge_anchor(app, None).map(|w| w.label().to_owned()))
+        .unwrap_or_else(|| projects[0].clone());
+    let already_merged = app
+        .state::<WindowsState>()
+        .groups
+        .lock()
+        .group(&caller)
+        .is_some_and(|group| projects.iter().all(|label| group.members.iter().any(|member| member == label)));
+    if already_merged {
+        return Ok(());
+    }
+    merge(app, &caller).await?;
+    persist(app).await
+}
+
 #[derive(Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowTab {
@@ -752,6 +831,9 @@ pub async fn restore(app: &AppHandle, caller: &str) -> IdeResult<()> {
         group.projects.iter().any(|path| windows::same_saved_project(path, &root))
     };
     let order = saved.iter().filter(|group| owns(group)).chain(saved.iter().filter(|group| !owns(group)));
+    let merge_all = settings.general.merge_all_project_windows;
+    let mut merged_labels = Vec::new();
+    let mut merged_selected = None;
     for group in order {
         let mut labels = Vec::new();
         let mut selected = None;
@@ -775,11 +857,27 @@ pub async fn restore(app: &AppHandle, caller: &str) -> IdeResult<()> {
                 labels.push(label);
             }
         }
-        if labels.len() > 1 {
+        if merge_all {
+            if merged_selected.is_none() && labels.iter().any(|l| l == caller) {
+                merged_selected = selected.clone();
+            }
+            for label in labels {
+                if !merged_labels.contains(&label) {
+                    merged_labels.push(label);
+                }
+            }
+        } else if labels.len() > 1 {
             let selected = selected.unwrap_or_else(|| labels[0].clone());
             state.groups.lock().merge(labels, &selected)?;
             select(app, &selected, &selected)?;
         }
+    }
+    if merge_all && merged_labels.len() > 1 {
+        let selected = merged_selected.filter(|s| merged_labels.contains(s)).unwrap_or_else(|| {
+            if merged_labels.iter().any(|l| l == caller) { caller.to_owned() } else { merged_labels[0].clone() }
+        });
+        state.groups.lock().merge(merged_labels, &selected)?;
+        select(app, &selected, &selected)?;
     }
     Ok(())
 }

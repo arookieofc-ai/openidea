@@ -67,6 +67,7 @@ pub enum SettingsScope {
 /// what agents may do without asking (commands run without asking, the modes new tasks start in,
 /// whether new tasks ask for approvals).
 const USER_ONLY: &[&[&str]] = &[
+    &["general", "mergeAllProjectWindows"],
     &["mcpServer"],
     &["remoteDevelopment"],
     &["settingsSync"],
@@ -1192,6 +1193,30 @@ mod tests {
         let s = store.set(SettingsScope::Global, "console.logColors.enabled", json!(true)).unwrap();
         assert!(s.console.log_colors.enabled);
         assert_eq!(s.console.log_colors.error, "#ff0000");
+    }
+
+    #[test]
+    fn merge_all_project_windows_is_global_only_and_defaults_off() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cfg = tmp.path().join("cfg");
+        let proj = tmp.path().join("proj");
+        std::fs::create_dir_all(&cfg).unwrap();
+        std::fs::create_dir_all(proj.join(".openidea")).unwrap();
+        // Existing settings files without the key default to false.
+        std::fs::write(cfg.join("settings.toml"), "[general]\nopenProjectIn = \"ask\"\n").unwrap();
+        let store = SettingsStore::load(&cfg, Some(&proj));
+        assert!(!store.effective().general.merge_all_project_windows);
+
+        // Project scope refuses writes and project files are ignored on load.
+        let err = store.set(SettingsScope::Project, "general.mergeAllProjectWindows", json!(true)).unwrap_err();
+        assert_eq!(err.kind, ide_core::error::ErrorKind::InvalidInput);
+        std::fs::write(proj.join(".openidea/settings.toml"), "[general]\nmergeAllProjectWindows = true\n").unwrap();
+        assert!(!store.reload().general.merge_all_project_windows);
+
+        // Global scope enables it for every project.
+        let updated = store.set(SettingsScope::Global, "general.mergeAllProjectWindows", json!(true)).unwrap();
+        assert!(updated.general.merge_all_project_windows);
+        assert!(SettingsStore::load(&cfg, Some(&proj)).effective().general.merge_all_project_windows);
     }
 
     #[test]
