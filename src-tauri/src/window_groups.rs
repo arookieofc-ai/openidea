@@ -55,7 +55,9 @@ pub fn merge_anchor(app: &AppHandle, exclude: Option<&str>) -> Option<WebviewWin
 }
 
 /// Merges `label` into an existing project window's tab group when `general.mergeAllProjectWindows`
-/// is enabled (for example, a Welcome window that just opened a project).
+/// is enabled (for example, a Welcome window that just opened a project). The subject `label` is
+/// already open (`is_project_window`), while the chosen anchor may still be opening its launch
+/// (`is_project_or_opening_window`) so rapid parallel opens still merge together.
 pub fn ensure_merged_into_existing(app: &AppHandle, label: &str) -> IdeResult<bool> {
     if !merge_all_enabled(app) || !is_project_window(app, label) {
         return Ok(false);
@@ -87,8 +89,10 @@ pub async fn merge_all_if_needed(app: &AppHandle, preferred: Option<&str>) -> Id
         .map(str::to_owned)
         .or_else(|| merge_anchor(app, None).map(|w| w.label().to_owned()))
         .unwrap_or_else(|| projects[0].clone());
-    let already_merged = app
-        .state::<WindowsState>()
+    let Some(windows_state) = app.try_state::<WindowsState>() else {
+        return Ok(());
+    };
+    let already_merged = windows_state
         .groups
         .lock()
         .group(&caller)
