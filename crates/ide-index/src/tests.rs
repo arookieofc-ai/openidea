@@ -85,6 +85,9 @@ fn exact_file_names_keep_all_source_candidates() {
     assert!(candidates.iter().all(|path| path.file_name().unwrap() == "Orders.kt"));
     assert_eq!(candidates, idx.files_named("Orders.kt"));
     assert!(idx.files_named("Missing.kt").is_empty());
+    assert!(idx.source_candidates("Orders.kt", 65).is_none());
+    assert_eq!(idx.source_candidates("Orders.kt", 66).unwrap().len(), 66);
+    assert_eq!(idx.source_candidates("Missing.kt", 0), Some(Vec::new()));
 }
 
 fn symbols(idx: &ProjectIndex, q: &str, filter: SymbolFilter) -> Vec<String> {
@@ -801,6 +804,22 @@ fn symbols_named_any_answers_every_name_inside_the_root_in_one_walk() {
         .collect();
     let expected = [("Config", "app/a.rs"), ("load", "app/a.rs"), ("load", "app/b.rs")];
     assert_eq!(found, expected.map(|(name, path)| (name.to_string(), path.to_string())));
+}
+
+#[test]
+fn symbols_named_any_resolves_directory_case_aliases() {
+    let fixture = Fixture::new(&[("app/a.rs", "struct Config;\n")]);
+    let alias = fixture.root.join("APP");
+    let expected = if alias.is_dir() {
+        "app/a.rs"
+    } else {
+        std::fs::create_dir(&alias).unwrap();
+        std::fs::write(alias.join("b.rs"), "struct Config;\n").unwrap();
+        "APP/b.rs"
+    };
+    let idx = fixture.open();
+    let found = idx.symbols_named_any(&["Config".to_string()], &alias, 2);
+    assert_eq!(found.into_iter().map(|m| m.rel_path).collect::<Vec<_>>(), vec![expected]);
 }
 
 #[test]
